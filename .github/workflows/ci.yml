@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: false
+      - name: go vet
+        run: go vet ./...
+      - name: go build
+        run: go build ./...
+      - name: go test
+        run: go test -race ./...
+      - name: python mock sanity
+        run: |
+          python3 -m py_compile mock/llm_mock.py
+          PORT=9001 python3 mock/llm_mock.py & MPID=$!
+          sleep 1
+          curl -s localhost:9001/healthz | grep -q '"ok"'
+          kill $MPID
